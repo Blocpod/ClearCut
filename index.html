@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClearCut — On-Device Background Remover</title>
+  <meta name="description" content="Remove image backgrounds with studio-grade AI that runs entirely in your browser. Unlimited, full resolution, and your photos never leave your device." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✂️</text></svg>" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">✂</div>
+      <div class="brand-text">
+        <h1>ClearCut</h1>
+        <span>On-device background remover</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <label class="quality-select" title="Model quality — higher is slower on first run">
+        <span>Model</span>
+        <select id="modelSelect">
+          <option value="isnet_quint8">Fast</option>
+          <option value="isnet_fp16" selected>Balanced</option>
+          <option value="isnet">Best</option>
+        </select>
+      </label>
+      <div class="privacy-badge" title="All processing happens in your browser via WebAssembly. No image data is ever transmitted.">
+        <span class="dot"></span> 100% local — nothing is uploaded
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Initial dropzone -->
+    <section id="dropView" class="drop-view">
+      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Add images">
+        <div class="dz-icon">🖼️</div>
+        <h2>Drop images here</h2>
+        <p>or <button class="linklike" id="browseBtn">browse files</button> · paste from clipboard <kbd>⌘V</kbd></p>
+        <p class="dz-sub">PNG · JPEG · WebP · unlimited images · full resolution · free</p>
+      </div>
+      <ul class="pitch">
+        <li><strong>Private.</strong> The AI model runs in your browser — photos never leave your device.</li>
+        <li><strong>Full resolution.</strong> No paywalled downloads, no 0.25-megapixel previews.</li>
+        <li><strong>Pro edges.</strong> Feather, erode &amp; dilate the cutout mask like a real editor.</li>
+      </ul>
+    </section>
+
+    <!-- Workspace -->
+    <section id="workspace" class="workspace hidden">
+      <div class="stage-wrap">
+        <div id="stage" class="stage">
+          <canvas id="originalCanvas"></canvas>
+          <div id="resultClip" class="result-clip">
+            <canvas id="resultCanvas"></canvas>
+          </div>
+          <div id="compareHandle" class="compare-handle hidden"><div class="ch-line"></div><div class="ch-knob">⇔</div></div>
+          <div id="progressOverlay" class="progress-overlay hidden">
+            <div class="spinner"></div>
+            <div id="progressLabel">Loading model…</div>
+            <div class="progress-track"><div id="progressBar" class="progress-bar"></div></div>
+          </div>
+        </div>
+        <div class="stage-tools">
+          <button id="compareBtn" class="tool-btn" title="Hold or toggle to compare with the original">Compare</button>
+          <span id="imgMeta" class="img-meta"></span>
+        </div>
+        <div id="thumbRail" class="thumb-rail">
+          <button id="addMoreBtn" class="thumb add-thumb" title="Add more images">+</button>
+        </div>
+      </div>
+
+      <aside class="panel">
+        <div class="panel-section">
+          <h3>Background</h3>
+          <div class="bg-grid" id="bgGrid">
+            <button class="bg-swatch checker selected" data-bg="transparent" title="Transparent"></button>
+            <button class="bg-swatch" data-bg="#ffffff" style="background:#ffffff" title="White"></button>
+            <button class="bg-swatch" data-bg="#000000" style="background:#000000" title="Black"></button>
+            <button class="bg-swatch" data-bg="#f43f5e" style="background:#f43f5e" title="Rose"></button>
+            <button class="bg-swatch" data-bg="#3b82f6" style="background:#3b82f6" title="Blue"></button>
+            <button class="bg-swatch" data-bg="#22c55e" style="background:#22c55e" title="Green"></button>
+            <button class="bg-swatch" data-bg="grad:sunset" style="background:linear-gradient(135deg,#f97316,#db2777)" title="Sunset gradient"></button>
+            <button class="bg-swatch" data-bg="grad:ocean" style="background:linear-gradient(135deg,#0ea5e9,#6366f1)" title="Ocean gradient"></button>
+            <button class="bg-swatch" data-bg="grad:mint" style="background:linear-gradient(135deg,#34d399,#0d9488)" title="Mint gradient"></button>
+            <button class="bg-swatch blur-swatch" data-bg="blur" title="Blurred original">Blur</button>
+            <label class="bg-swatch picker-swatch" title="Custom color">
+              <input type="color" id="bgColorPicker" value="#8b5cf6" />
+            </label>
+            <button class="bg-swatch image-swatch" data-bg="image" id="bgImageBtn" title="Custom image">Img</button>
+          </div>
+        </div>
+
+        <div class="panel-section">
+          <h3>Edges</h3>
+          <label class="slider-row">
+            <span>Feather <em id="featherVal">0</em></span>
+            <input type="range" id="featherSlider" min="0" max="20" step="1" value="0" />
+          </label>
+          <label class="slider-row">
+            <span>Erode ↔ Dilate <em id="shiftVal">0</em></span>
+            <input type="range" id="shiftSlider" min="-50" max="50" step="1" value="0" />
+          </label>
+        </div>
+
+        <div class="panel-section">
+          <h3>Export</h3>
+          <div class="export-row">
+            <button id="dlPng" class="btn primary">PNG</button>
+            <button id="dlWebp" class="btn">WebP</button>
+            <button id="dlJpg" class="btn">JPEG</button>
+          </div>
+          <button id="copyBtn" class="btn wide">Copy to clipboard</button>
+          <button id="dlAll" class="btn wide subtle hidden">Download all (PNG)</button>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp" multiple hidden />
+  <input type="file" id="bgFileInput" accept="image/png,image/jpeg,image/webp" hidden />
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
